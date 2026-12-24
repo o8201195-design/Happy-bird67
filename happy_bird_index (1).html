@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#079bea">
+<title>Happy Bird</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%2307a9ef'/%3E%3Cellipse cx='47' cy='53' rx='27' ry='23' fill='%230d70dc' stroke='%230b2450' stroke-width='4'/%3E%3Ccircle cx='59' cy='44' r='9' fill='white'/%3E%3Ccircle cx='62' cy='44' r='4' fill='%230b2450'/%3E%3Cpath d='M70 55l20 7-20 8z' fill='%23ffb000' stroke='%230b2450' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+body{
+  margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+  padding:14px;background:radial-gradient(ellipse at top,#163c69,#07182d 72%);
+  font-family:Arial,sans-serif;overflow:hidden
+}
+main{width:min(100%,420px);text-align:center}
+h1{margin:0 0 10px;color:#fff;font-size:clamp(22px,6vw,30px);letter-spacing:1px;text-shadow:0 3px 0 #064b9b}
+.game-wrap{position:relative;width:100%;border:5px solid #e8f7ff;border-radius:20px;overflow:hidden;box-shadow:0 12px 35px #0009;background:#27bdf4}
+canvas{display:block;width:100%;height:auto;touch-action: manipulation;cursor:pointer}
+.hint{margin:10px 0 0;color:#d9efff;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>🐦 HAPPY BIRD</h1>
+<div class="game-wrap">
+<canvas id="game" width="400" height="600" aria-label="Gra Happy Bird"></canvas>
+</div>
+<p class="hint">Dotknij ekranu lub naciśnij SPACJĘ, aby lecieć.</p>
+</main>
+<script>
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+let bird,pipes,score,gameOver,started,frame;
+const W=400,H=600;
+function reset(){
+  bird={x:92,y:280,velocity:0};
+  pipes=[];score=0;gameOver=false;started=false;frame=0;
+}
+function flap(){
+  if(gameOver){reset();return;}
+  started=true;bird.velocity=-6.8;
+}
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space"||e.code==="ArrowUp"){e.preventDefault();flap();}
+});
+canvas.addEventListener("pointerdown",e=>{e.preventDefault();flap();});
+function cloud(x,y,s=1){
+  ctx.fillStyle="#fff";ctx.beginPath();
+  ctx.arc(x,y,17*s,0,Math.PI*2);ctx.arc(x+19*s,y-9*s,23*s,0,Math.PI*2);
+  ctx.arc(x+43*s,y,17*s,0,Math.PI*2);ctx.arc(x+22*s,y+7*s,20*s,0,Math.PI*2);ctx.fill();
+}
+function drawBackground(){
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#079bea");sky.addColorStop(.62,"#70e5ff");sky.addColorStop(1,"#b5f5ff");
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  cloud((35-frame*.25+500)%470,105,.95);
+  cloud((245-frame*.18+500)%470,205,.72);
+  cloud((365-frame*.2+500)%470,85,.62);
+  // Wielkie, niebieskie „67” jako dekoracja tła, nie wynik
+  ctx.save();
+  ctx.globalAlpha=.16;
+  ctx.textAlign="center";ctx.font="900 190px Arial";
+  ctx.lineWidth=8;ctx.strokeStyle="#0759cf";
+  ctx.strokeText("67",205,355);
+  ctx.fillStyle="#087cff";ctx.fillText("67",205,355);
+  ctx.restore();
+  // odległe góry
+  ctx.fillStyle="#45a9ed";ctx.beginPath();ctx.moveTo(0,425);
+  for(let x=0;x<=W;x+=50)ctx.lineTo(x,365+Math.sin((x+frame*.12)/34)*28);
+  ctx.lineTo(W,490);ctx.lineTo(0,490);ctx.fill();
+  // krzewy
+  ctx.fillStyle="#16b978";ctx.fillRect(0,465,W,125);
+  for(let x=-15;x<W+30;x+=34){
+    const y=470+Math.sin(x*.13)*10;
+    ctx.fillStyle=x%2?"#24d36e":"#10a96b";
+    ctx.beginPath();ctx.arc(x,y,25,Math.PI,0);ctx.fill();
+  }
+}
+function drawPipe(p){
+  // Kryształowe, diamentowe rury
+  const sections=[
+    {x:p.x,y:0,w:55,h:p.top},
+    {x:p.x-5,y:p.top-20,w:65,h:20},
+    {x:p.x,y:p.bottom,w:55,h:H-p.bottom},
+    {x:p.x-5,y:p.bottom,w:65,h:20}
+  ];
+  for(const s of sections){
+    if(s.h<=0) continue;
+    const g=ctx.createLinearGradient(s.x,0,s.x+s.w,0);
+    g.addColorStop(0,"#0759b8");
+    g.addColorStop(.22,"#35eaff");
+    g.addColorStop(.48,"#d9ffff");
+    g.addColorStop(.68,"#28bfff");
+    g.addColorStop(1,"#1649b5");
+    ctx.fillStyle=g;ctx.strokeStyle="#073b91";ctx.lineWidth=3;
+    ctx.fillRect(s.x,s.y,s.w,s.h);ctx.strokeRect(s.x,s.y,s.w,s.h);
+    // Geometryczne fasetki imitujące szlifowany kryształ
+    ctx.fillStyle="rgba(255,255,255,.48)";
+    ctx.beginPath();ctx.moveTo(s.x+8,s.y+3);ctx.lineTo(s.x+23,s.y+3);
+    ctx.lineTo(s.x+12,s.y+s.h-3);ctx.closePath();ctx.fill();
+    ctx.fillStyle="rgba(0,83,190,.28)";
+    ctx.beginPath();ctx.moveTo(s.x+31,s.y+3);ctx.lineTo(s.x+s.w-4,s.y+3);
+    ctx.lineTo(s.x+s.w-9,s.y+s.h-3);ctx.closePath();ctx.fill();
+    if(s.h>35){
+      ctx.strokeStyle="rgba(255,255,255,.65)";ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(s.x+27,s.y+5);ctx.lineTo(s.x+27,s.y+s.h-5);ctx.stroke();
+    }
+  }
+  // Jasne kryształowe krawędzie na obręczach
+  ctx.strokeStyle="#c9ffff";ctx.lineWidth=3;
+  ctx.strokeRect(p.x-3,p.top-18,61,16);
+  ctx.strokeRect(p.x-3,p.bottom+2,61,16);
+}
+function drawBird(){
+  ctx.save();ctx.translate(bird.x,bird.y);
+  ctx.rotate(Math.max(-.35,Math.min(.55,bird.velocity*.045)));
+  // skrzydło
+  ctx.fillStyle="#0754b7";ctx.strokeStyle="#082b68";ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(-5,5,14,9,-.45,0,Math.PI*2);ctx.fill();ctx.stroke();
+  // ciało
+  const g=ctx.createLinearGradient(-18,-18,18,18);g.addColorStop(0,"#35baff");g.addColorStop(1,"#075ed0");
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,0,20,17,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(3,9,12,7,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(9,-7,7,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#09244a";ctx.beginPath();ctx.arc(11,-7,3,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#ffb000";ctx.strokeStyle="#8d4a00";ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(17,-1);ctx.lineTo(30,4);ctx.lineTo(17,8);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.restore();
+}
+function drawScore(){
+  ctx.textAlign="center";ctx.font="bold 49px Arial";
+  ctx.lineWidth=7;ctx.lineJoin="round";ctx.strokeStyle="#073a85";
+  ctx.strokeText(String(score),200,66);
+  ctx.fillStyle="#39aaff";ctx.fillText(String(score),200,66);
+  ctx.lineWidth=2;ctx.strokeStyle="#bceaff";ctx.strokeText(String(score),200,66);
+}
+function update(){
+  drawBackground();
+  if(started&&!gameOver){
+    bird.velocity+=.36;bird.y+=bird.velocity;frame++;
+    if(frame%92===0){const top=95+Math.random()*180;pipes.push({x:W,top,bottom:top+158,passed:false});}
+    for(const p of pipes){
+      p.x-=2.55;
+      if(!p.passed&&p.x+55<bird.x){score++;p.passed=true;}
+      if(bird.x+14>p.x&&bird.x-14<p.x+55&&(bird.y-13<p.top||bird.y+13>p.bottom))gameOver=true;
+    }
+    pipes=pipes.filter(p=>p.x>-70);
+    if(bird.y>565||bird.y<0)gameOver=true;
+  }else if(!started){frame+=.3;bird.y=280+Math.sin(frame*.06)*7;}
+  pipes.forEach(drawPipe);
+  // trawa i ziemia
+  ctx.fillStyle="#77ec25";ctx.fillRect(0,566,W,10);
+  ctx.fillStyle="#3d9d2a";ctx.fillRect(0,576,W,24);
+  ctx.fillStyle="#b96c2d";ctx.fillRect(0,584,W,16);
+  drawBird();drawScore();
+  if(!started&&!gameOver){
+    ctx.fillStyle="#073a75";ctx.font="bold 27px Arial";ctx.textAlign="center";
+    ctx.fillText("HAPPY BIRD",200,235);
+    ctx.fillStyle="#fff";ctx.font="bold 16px Arial";
+    ctx.fillText("DOTKNIJ, ABY ROZPOCZĄĆ",200,330);
+  }
+  if(gameOver){
+    ctx.fillStyle="#06254cbb";ctx.fillRect(0,0,W,H);
+    ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="bold 34px Arial";
+    ctx.fillText("KONIEC GRY!",200,255);
+    ctx.font="bold 23px Arial";ctx.fillText("Wynik: "+score,200,302);
+    ctx.font="17px Arial";ctx.fillText("Dotknij, aby zagrać ponownie",200,355);
+  }
+  requestAnimationFrame(update);
+}
+reset();update();
+</script>
+</body>
+</html>
